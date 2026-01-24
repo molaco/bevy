@@ -63,8 +63,8 @@ use bevy_reflect::{std_traits::ReflectDefault, Reflect};
 /// |----------Render World-----------|
 /// |  Entity  |       Component      |
 /// |---------------------------------|
-/// | ID: 3v1  | MainEntity(ID: 1V1)  |
-/// | ID: 5v1  | MainEntity(ID: 18V1) |
+/// | ID: 3v1  | MainEntity { entity: 1V1 }  |
+/// | ID: 5v1  | MainEntity { entity: 18V1 } |
 /// |---------------------------------|
 ///
 /// ```
@@ -155,19 +155,31 @@ unsafe impl EntityEquivalent for RenderEntity {}
 /// Component added on the render world entities to keep track of the corresponding main world entity.
 ///
 /// Can also be used as a newtype wrapper for main world entities.
-#[derive(Component, Deref, Copy, Clone, Debug, Eq, Hash, PartialEq, PartialOrd, Ord, Reflect)]
+#[derive(Component, Copy, Clone, Debug, Eq, Hash, PartialEq, PartialOrd, Ord, Reflect)]
 #[reflect(Component, Clone)]
-pub struct MainEntity(Entity);
+pub struct MainEntity {
+    pub world_id: usize,
+    pub entity: Entity,
+}
+
+impl core::ops::Deref for MainEntity {
+    type Target = Entity;
+
+    fn deref(&self) -> &Self::Target {
+        &self.entity
+    }
+}
+
 impl MainEntity {
     #[inline]
     pub fn id(&self) -> Entity {
-        self.0
+        self.entity
     }
 }
 
 impl From<Entity> for MainEntity {
     fn from(entity: Entity) -> Self {
-        MainEntity(entity)
+        MainEntity { world_id: 0, entity }
     }
 }
 
@@ -211,7 +223,7 @@ pub(crate) struct PendingSyncEntity {
     records: Vec<EntityRecord>,
 }
 
-pub(crate) fn entity_sync_system(main_world: &mut World, render_world: &mut World) {
+pub(crate) fn entity_sync_system(world_id: usize, main_world: &mut World, render_world: &mut World) {
     main_world.resource_scope(|world, mut pending: Mut<PendingSyncEntity>| {
         // TODO : batching record
         for record in pending.drain(..) {
@@ -223,7 +235,7 @@ pub(crate) fn entity_sync_system(main_world: &mut World, render_world: &mut Worl
                                 panic!("Attempting to synchronize an entity that has already been synchronized!");
                             }
                             bevy_ecs::world::ComponentEntry::Vacant(entry) => {
-                                let id = render_world.spawn(MainEntity(e)).id();
+                                let id = render_world.spawn(MainEntity { world_id, entity: e }).id();
 
                                 entry.insert(RenderEntity(id));
                             }
@@ -244,7 +256,7 @@ pub(crate) fn entity_sync_system(main_world: &mut World, render_world: &mut Worl
                         // and let the extraction system re-add the components.
                         render_world_entity.despawn();
 
-                        let id = render_world.spawn(MainEntity(main_entity)).id();
+                        let id = render_world.spawn(MainEntity { world_id, entity: main_entity }).id();
                         render_entity.0 = id;
                     }
                 },
@@ -573,7 +585,7 @@ mod tests {
             .insert(SyncToRenderWorld)
             .id();
 
-        entity_sync_system(&mut main_world, &mut render_world);
+        entity_sync_system(0, &mut main_world, &mut render_world);
 
         let mut q = render_world.query_filtered::<Entity, With<MainEntity>>();
 
@@ -594,7 +606,7 @@ mod tests {
         // despawn
         main_world.despawn(main_entity);
 
-        entity_sync_system(&mut main_world, &mut render_world);
+        entity_sync_system(0, &mut main_world, &mut render_world);
 
         // Only one synchronized entity
         assert!(q.iter(&render_world).count() == 0);

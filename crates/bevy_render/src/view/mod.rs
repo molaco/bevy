@@ -223,7 +223,7 @@ pub struct RetainedViewEntity {
     /// identify a shadow cascade: we need the camera that the cascade is
     /// associated with as well. This entity stores that camera.
     ///
-    /// If not present, this will be `MainEntity(Entity::PLACEHOLDER)`.
+    /// If not present, this will be `MainEntity { entity: Entity::PLACEHOLDER, .. }`.
     pub auxiliary_entity: MainEntity,
 
     /// The index of the view corresponding to the entity.
