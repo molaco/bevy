@@ -17,6 +17,21 @@ use tracing::info_span;
 
 type ExtractFn = Box<dyn FnMut(&mut World, &mut World) + Send>;
 
+/// Indicates which world is currently being extracted in the multi-world extraction loop.
+///
+/// This resource is set before each world's extraction so that extraction systems
+/// know which slot to write to when storing per-world render data.
+#[derive(Resource, Default, Debug, Clone, Copy)]
+pub struct CurrentWorldId(pub usize);
+
+/// The total number of main worlds being rendered.
+///
+/// This resource is set once per frame before the extraction cycle begins,
+/// allowing extraction systems to call `ensure_capacity()` on their per-world
+/// storage to accommodate all worlds.
+#[derive(Resource, Default, Debug, Clone, Copy)]
+pub struct NumWorlds(pub usize);
+
 /// A secondary application with its own [`World`]. These can run independently of each other.
 ///
 /// These are useful for situations where certain processes (e.g. a render thread) need to be kept
@@ -542,12 +557,28 @@ impl SubApps {
             world.run_default_schedule();
         }
 
-        // Extract from primary main world (index 0) and update sub-apps
-        // TODO: Phase 3 will expand this to extract from all worlds
+        // Extract from all main worlds and update sub-apps
+        let num_worlds = self.worlds.len();
         for (_label, sub_app) in self.sub_apps.iter_mut() {
             #[cfg(feature = "trace")]
             let _sub_app_span = info_span!("sub app", name = ?_label).entered();
-            sub_app.extract(&mut self.worlds[0].world);
+
+            // Insert NumWorlds resource before extraction cycle
+            sub_app.world.insert_resource(NumWorlds(num_worlds));
+
+            // Extract from each main world in sequence
+            for (world_idx, main_world) in self.worlds.iter_mut().enumerate() {
+                #[cfg(feature = "trace")]
+                let _extract_span = info_span!("extract", world_id = world_idx).entered();
+
+                // Insert CurrentWorldId so extraction systems know which world they're extracting from
+                sub_app.world.insert_resource(CurrentWorldId(world_idx));
+
+                // Call extract for this world - the extract closure handles entity sync internally
+                sub_app.extract(&mut main_world.world);
+            }
+
+            // Update the sub-app once after all extractions are complete
             sub_app.update();
         }
 

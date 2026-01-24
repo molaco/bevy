@@ -100,7 +100,7 @@ use bevy_shader::{load_shader_library, Shader, ShaderLoader};
 use bevy_utils::prelude::default;
 use bevy_window::{PrimaryWindow, RawHandleWrapperHolder};
 use bitflags::bitflags;
-use core::ops::{Deref, DerefMut};
+use core::ops::{Deref, DerefMut, Index, IndexMut};
 use globals::GlobalsPlugin;
 use occlusion_culling::OcclusionCullingPlugin;
 use render_asset::{
@@ -275,6 +275,106 @@ impl Deref for MainWorld {
 impl DerefMut for MainWorld {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
+    }
+}
+
+// Re-export CurrentWorldId and NumWorlds from bevy_app for convenience
+pub use bevy_app::{CurrentWorldId, NumWorlds};
+
+/// A generic container for storing per-world extracted/prepared data indexed by world_id.
+///
+/// This container accumulates data across multiple extraction calls in a frame.
+/// Each world writes to its own slot index during extraction, and the render phase
+/// then iterates over all slots.
+///
+/// # Usage
+///
+/// During extraction:
+/// 1. Call `ensure_capacity(num_worlds)` to ensure the container has enough slots
+/// 2. Write data to `slots[world_id]` for the current world being extracted
+///
+/// During rendering:
+/// - Iterate over all slots to process data from all worlds
+///
+/// # Notes
+///
+/// No explicit clear is needed - slots get overwritten each frame during extraction.
+/// The container grows as needed but never shrinks, to avoid allocations.
+#[derive(Resource, Debug)]
+pub struct PerWorldSlots<T> {
+    /// The slots storing per-world data, indexed by world_id.
+    pub slots: Vec<T>,
+}
+
+impl<T: Clone> Clone for PerWorldSlots<T> {
+    fn clone(&self) -> Self {
+        Self {
+            slots: self.slots.clone(),
+        }
+    }
+}
+
+impl<T> Default for PerWorldSlots<T> {
+    fn default() -> Self {
+        Self { slots: Vec::new() }
+    }
+}
+
+impl<T: Default> PerWorldSlots<T> {
+    /// Ensures the container has at least `n` slots, growing if necessary.
+    ///
+    /// New slots are initialized with `T::default()`. The container never
+    /// shrinks to avoid unnecessary allocations.
+    pub fn ensure_capacity(&mut self, n: usize) {
+        if self.slots.len() < n {
+            self.slots.resize_with(n, T::default);
+        }
+    }
+}
+
+impl<T> PerWorldSlots<T> {
+    /// Returns the number of slots in the container.
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.slots.len()
+    }
+
+    /// Returns `true` if the container has no slots.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.slots.is_empty()
+    }
+}
+
+impl<T> Index<usize> for PerWorldSlots<T> {
+    type Output = T;
+
+    #[inline]
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.slots[index]
+    }
+}
+
+impl<T> IndexMut<usize> for PerWorldSlots<T> {
+    #[inline]
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        &mut self.slots[index]
+    }
+}
+
+impl<T> Deref for PerWorldSlots<T> {
+    type Target = Vec<T>;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.slots
+    }
+}
+
+impl<T> DerefMut for PerWorldSlots<T> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.slots
     }
 }
 
@@ -511,10 +611,17 @@ unsafe fn initialize_render_app(app: &mut App) {
             should_run_startup = false;
         }
 
+        // Get the current world ID from the resource inserted by SubApps::update()
+        // This tells us which main world we're extracting from in the multi-world loop
+        let world_id = render_world
+            .get_resource::<CurrentWorldId>()
+            .map(|id| id.0)
+            .unwrap_or(0);
+
         {
             #[cfg(feature = "trace")]
-            let _stage_span = bevy_log::info_span!("entity_sync").entered();
-            entity_sync_system(0, main_world, render_world);
+            let _stage_span = bevy_log::info_span!("entity_sync", world_id = world_id).entered();
+            entity_sync_system(world_id, main_world, render_world);
         }
 
         // run extract schedule

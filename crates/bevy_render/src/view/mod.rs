@@ -30,7 +30,7 @@ use bevy_color::LinearRgba;
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::prelude::*;
 use bevy_image::{BevyDefault as _, ToExtents};
-use bevy_math::{mat3, vec2, vec3, Mat3, Mat4, UVec4, Vec2, Vec3, Vec4, Vec4Swizzles};
+use bevy_math::{mat3, vec2, vec3, Mat3, Mat4, Rect, UVec4, Vec2, Vec3, Vec4, Vec4Swizzles};
 use bevy_platform::collections::{hash_map::Entry, HashMap};
 use bevy_reflect::{std_traits::ReflectDefault, Reflect};
 use bevy_render_macros::ExtractComponent;
@@ -141,6 +141,137 @@ impl Plugin for ViewPlugin {
                 .init_resource::<ViewUniforms>()
                 .init_resource::<ViewTargetAttachments>();
         }
+    }
+}
+
+/// Defines screen layout for multi-world rendering.
+///
+/// This resource is used by render nodes to determine:
+/// - What viewport region to use for each world when rendering
+/// - Which worlds should actually be rendered this frame
+///
+/// # Usage
+///
+/// Each entry in `viewports` corresponds to a main world by index. The `visible`
+/// list determines which worlds get rendered each frame, enabling features like
+/// tab switching where only one world is shown at a time.
+///
+/// Viewports use normalized coordinates (0.0-1.0) where:
+/// - (0.0, 0.0) is the top-left corner
+/// - (1.0, 1.0) is the bottom-right corner
+///
+/// # Example
+///
+/// ```ignore
+/// // Create a split-screen layout with two worlds
+/// let mut viewports = WorldViewports::new();
+/// // Left half of screen for world 0
+/// viewports.add_viewport(Rect::new(0.0, 0.0, 0.5, 1.0));
+/// // Right half of screen for world 1
+/// viewports.add_viewport(Rect::new(0.5, 0.0, 1.0, 1.0));
+/// // Render both worlds
+/// viewports.set_visible(vec![0, 1]);
+/// ```
+#[derive(Resource, Debug, Clone, Default)]
+pub struct WorldViewports {
+    /// Screen region for each world in normalized 0.0-1.0 coordinates.
+    ///
+    /// Each entry corresponds to a main world by index. The `Rect` defines
+    /// the portion of the screen that world should render to:
+    /// - `min`: Top-left corner (x, y) in normalized coordinates
+    /// - `max`: Bottom-right corner (x, y) in normalized coordinates
+    pub viewports: Vec<Rect>,
+
+    /// Indices of worlds that should be rendered this frame.
+    ///
+    /// Only worlds whose indices appear in this list will be rendered.
+    /// This enables optimizations like tab switching, where inactive
+    /// worlds can be skipped entirely.
+    pub visible: Vec<usize>,
+}
+
+impl WorldViewports {
+    /// Creates a new empty `WorldViewports` resource.
+    ///
+    /// Initially contains no viewports and no visible worlds.
+    #[inline]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a viewport for a new world and returns its world index.
+    ///
+    /// The viewport uses normalized coordinates (0.0-1.0):
+    /// - `viewport.min`: Top-left corner of the screen region
+    /// - `viewport.max`: Bottom-right corner of the screen region
+    ///
+    /// # Returns
+    ///
+    /// The index of the newly added world, which can be used with
+    /// [`set_visible`](Self::set_visible) and [`is_visible`](Self::is_visible).
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let mut viewports = WorldViewports::new();
+    /// // Full screen viewport
+    /// let world_idx = viewports.add_viewport(Rect::new(0.0, 0.0, 1.0, 1.0));
+    /// assert_eq!(world_idx, 0);
+    /// ```
+    #[inline]
+    pub fn add_viewport(&mut self, viewport: Rect) -> usize {
+        let index = self.viewports.len();
+        self.viewports.push(viewport);
+        index
+    }
+
+    /// Sets which worlds should be rendered this frame.
+    ///
+    /// Only worlds whose indices are in `world_ids` will be rendered.
+    /// Pass an empty vector to render no worlds, or include all indices
+    /// to render every world.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let mut viewports = WorldViewports::new();
+    /// viewports.add_viewport(Rect::new(0.0, 0.0, 0.5, 1.0));
+    /// viewports.add_viewport(Rect::new(0.5, 0.0, 1.0, 1.0));
+    ///
+    /// // Render only the first world (tab switching)
+    /// viewports.set_visible(vec![0]);
+    ///
+    /// // Render both worlds (split screen)
+    /// viewports.set_visible(vec![0, 1]);
+    /// ```
+    #[inline]
+    pub fn set_visible(&mut self, world_ids: Vec<usize>) {
+        self.visible = world_ids;
+    }
+
+    /// Checks if a world is currently marked as visible for rendering.
+    ///
+    /// # Arguments
+    ///
+    /// * `world_id` - The index of the world to check
+    ///
+    /// # Returns
+    ///
+    /// `true` if the world index is in the visible list, `false` otherwise.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let mut viewports = WorldViewports::new();
+    /// viewports.add_viewport(Rect::new(0.0, 0.0, 1.0, 1.0));
+    /// viewports.set_visible(vec![0]);
+    ///
+    /// assert!(viewports.is_visible(0));
+    /// assert!(!viewports.is_visible(1));
+    /// ```
+    #[inline]
+    pub fn is_visible(&self, world_id: usize) -> bool {
+        self.visible.contains(&world_id)
     }
 }
 
