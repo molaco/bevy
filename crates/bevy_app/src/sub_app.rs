@@ -1,5 +1,5 @@
 use crate::{App, AppLabel, InternedAppLabel, Plugin, Plugins, PluginsState};
-use alloc::{boxed::Box, string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, vec, vec::Vec};
 use bevy_ecs::{
     message::MessageRegistry,
     prelude::*,
@@ -114,9 +114,9 @@ impl SubApp {
         F: FnOnce(&mut App),
     {
         let mut app = App::empty();
-        core::mem::swap(self, &mut app.sub_apps.main);
+        core::mem::swap(self, &mut app.sub_apps.worlds[0]);
         f(&mut app);
-        core::mem::swap(self, &mut app.sub_apps.main);
+        core::mem::swap(self, &mut app.sub_apps.worlds[0]);
     }
 
     /// Returns a reference to the [`World`].
@@ -497,49 +497,80 @@ impl SubApp {
 }
 
 /// The collection of sub-apps that belong to an [`App`].
-#[derive(Default)]
 pub struct SubApps {
-    /// The primary sub-app that contains the "main" world.
-    pub main: SubApp,
-    /// Other, labeled sub-apps.
+    /// The main worlds. Index 0 is the primary "main" world for backwards compatibility.
+    /// Additional worlds can be added for multi-world rendering.
+    pub worlds: Vec<SubApp>,
+    /// Other, labeled sub-apps (like RenderApp).
     pub sub_apps: HashMap<InternedAppLabel, SubApp>,
 }
 
+impl Default for SubApps {
+    fn default() -> Self {
+        Self {
+            worlds: vec![SubApp::default()],
+            sub_apps: HashMap::default(),
+        }
+    }
+}
+
 impl SubApps {
+    /// Returns a reference to the primary main world (index 0).
+    /// This is for backwards compatibility with single-world apps.
+    #[inline]
+    pub fn main(&self) -> &SubApp {
+        &self.worlds[0]
+    }
+
+    /// Returns a mutable reference to the primary main world (index 0).
+    /// This is for backwards compatibility with single-world apps.
+    #[inline]
+    pub fn main_mut(&mut self) -> &mut SubApp {
+        &mut self.worlds[0]
+    }
+
     /// Calls [`update`](SubApp::update) for the main sub-app, and then calls
     /// [`extract`](SubApp::extract) and [`update`](SubApp::update) for the rest.
     pub fn update(&mut self) {
         #[cfg(feature = "trace")]
         let _bevy_update_span = info_span!("update").entered();
-        {
+
+        // Run schedules for all main worlds
+        for (_idx, world) in self.worlds.iter_mut().enumerate() {
             #[cfg(feature = "trace")]
-            let _bevy_frame_update_span = info_span!("main app").entered();
-            self.main.run_default_schedule();
+            let _bevy_frame_update_span = info_span!("main app", world_id = _idx).entered();
+            world.run_default_schedule();
         }
+
+        // Extract from primary main world (index 0) and update sub-apps
+        // TODO: Phase 3 will expand this to extract from all worlds
         for (_label, sub_app) in self.sub_apps.iter_mut() {
             #[cfg(feature = "trace")]
             let _sub_app_span = info_span!("sub app", name = ?_label).entered();
-            sub_app.extract(&mut self.main.world);
+            sub_app.extract(&mut self.worlds[0].world);
             sub_app.update();
         }
 
-        self.main.world.clear_trackers();
+        // Clear trackers for all worlds
+        for world in &mut self.worlds {
+            world.world.clear_trackers();
+        }
     }
 
-    /// Returns an iterator over the sub-apps (starting with the main one).
+    /// Returns an iterator over the sub-apps (starting with the main worlds).
     pub fn iter(&self) -> impl Iterator<Item = &SubApp> + '_ {
-        core::iter::once(&self.main).chain(self.sub_apps.values())
+        self.worlds.iter().chain(self.sub_apps.values())
     }
 
-    /// Returns a mutable iterator over the sub-apps (starting with the main one).
+    /// Returns a mutable iterator over the sub-apps (starting with the main worlds).
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut SubApp> + '_ {
-        core::iter::once(&mut self.main).chain(self.sub_apps.values_mut())
+        self.worlds.iter_mut().chain(self.sub_apps.values_mut())
     }
 
-    /// Extract data from the main world into the [`SubApp`] with the given label and perform an update if it exists.
+    /// Extract data from the primary main world into the [`SubApp`] with the given label and perform an update if it exists.
     pub fn update_subapp_by_label(&mut self, label: impl AppLabel) {
         if let Some(sub_app) = self.sub_apps.get_mut(&label.intern()) {
-            sub_app.extract(&mut self.main.world);
+            sub_app.extract(&mut self.worlds[0].world);
             sub_app.update();
         }
     }

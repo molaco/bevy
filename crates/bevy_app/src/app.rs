@@ -5,6 +5,7 @@ use crate::{
 use alloc::{
     boxed::Box,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 pub use bevy_derive::AppLabel;
@@ -107,7 +108,7 @@ impl Debug for App {
 impl Default for App {
     fn default() -> Self {
         let mut app = App::empty();
-        app.sub_apps.main.update_schedule = Some(Main.intern());
+        app.sub_apps.main_mut().update_schedule = Some(Main.intern());
 
         #[cfg(feature = "bevy_reflect")]
         {
@@ -147,7 +148,7 @@ impl App {
     pub fn empty() -> App {
         Self {
             sub_apps: SubApps {
-                main: SubApp::new(),
+                worlds: vec![SubApp::new()],
                 sub_apps: HashMap::default(),
             },
             runner: Box::new(run_once),
@@ -1115,12 +1116,48 @@ impl App {
 
     /// Returns a reference to the main [`SubApp`].
     pub fn main(&self) -> &SubApp {
-        &self.sub_apps.main
+        self.sub_apps.main()
     }
 
     /// Returns a mutable reference to the main [`SubApp`].
     pub fn main_mut(&mut self) -> &mut SubApp {
-        &mut self.sub_apps.main
+        self.sub_apps.main_mut()
+    }
+
+    /// Creates a new world and returns its index.
+    ///
+    /// The new world will have its update schedule set to `Main` by default.
+    /// Use this for multi-world rendering where each world represents an independent scene.
+    pub fn create_world(&mut self) -> usize {
+        let mut sub_app = SubApp::new();
+        sub_app.update_schedule = Some(Main.intern());
+        let idx = self.sub_apps.worlds.len();
+        self.sub_apps.worlds.push(sub_app);
+        idx
+    }
+
+    /// Returns the number of main worlds.
+    #[inline]
+    pub fn world_count(&self) -> usize {
+        self.sub_apps.worlds.len()
+    }
+
+    /// Returns a reference to the world at the given index.
+    ///
+    /// # Panics
+    /// Panics if `index` is out of bounds.
+    #[inline]
+    pub fn world_at(&self, index: usize) -> &SubApp {
+        &self.sub_apps.worlds[index]
+    }
+
+    /// Returns a mutable reference to the world at the given index.
+    ///
+    /// # Panics
+    /// Panics if `index` is out of bounds.
+    #[inline]
+    pub fn world_at_mut(&mut self, index: usize) -> &mut SubApp {
+        &mut self.sub_apps.worlds[index]
     }
 
     /// Returns a reference to the [`SubApps`] collection.
