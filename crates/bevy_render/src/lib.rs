@@ -551,7 +551,9 @@ struct ScratchMainWorld(World);
 /// This updates the render world with the extracted ECS data of the current frame.
 fn extract(main_world: &mut World, render_world: &mut World) {
     // temporarily add the app world to the render world as a resource
-    let scratch_world = main_world.remove_resource::<ScratchMainWorld>().unwrap();
+    let Some(scratch_world) = main_world.remove_resource::<ScratchMainWorld>() else {
+        return; // ScratchMainWorld not initialized - skip extraction
+    };
     let inserted_world = core::mem::replace(main_world, scratch_world.0);
     render_world.insert_resource(MainWorld(inserted_world));
     render_world.run_schedule(ExtractSchedule);
