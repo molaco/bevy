@@ -32,6 +32,21 @@ pub struct CurrentWorldId(pub usize);
 #[derive(Resource, Default, Debug, Clone, Copy)]
 pub struct NumWorlds(pub usize);
 
+/// Run condition that returns `true` only when extracting from the primary world (world 0).
+///
+/// Use this for extraction systems that have internal state (like SystemState) which
+/// doesn't support being reused across different ECS worlds. Bevy's built-in UI and
+/// sprite extraction systems typically need this.
+///
+/// # Example
+///
+/// ```ignore
+/// app.add_systems(ExtractSchedule, my_extraction_system.run_if(on_primary_world));
+/// ```
+pub fn on_primary_world(world_id: Option<Res<CurrentWorldId>>) -> bool {
+    world_id.map(|id| id.0 == 0).unwrap_or(true)
+}
+
 /// A secondary application with its own [`World`]. These can run independently of each other.
 ///
 /// These are useful for situations where certain processes (e.g. a render thread) need to be kept

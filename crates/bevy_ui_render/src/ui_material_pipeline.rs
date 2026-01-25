@@ -1,3 +1,6 @@
+use bevy_app::on_primary_world;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+
 use crate::ui_material::{MaterialNode, UiMaterial, UiMaterialKey};
 use crate::*;
 use bevy_asset::*;
@@ -61,7 +64,9 @@ where
                 .add_systems(RenderStartup, init_ui_material_pipeline::<M>)
                 .add_systems(
                     ExtractSchedule,
-                    extract_ui_material_nodes::<M>.in_set(RenderUiSystems::ExtractBackgrounds),
+                    extract_ui_material_nodes::<M>
+                        .in_set(RenderUiSystems::ExtractBackgrounds)
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

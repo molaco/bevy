@@ -4,7 +4,7 @@ use crate::{
     renderer::{RenderDevice, RenderQueue},
     Extract, ExtractSchedule, Render, RenderApp, RenderSystems,
 };
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_diagnostic::FrameCount;
 use bevy_ecs::prelude::*;
 use bevy_reflect::prelude::*;
@@ -20,7 +20,7 @@ impl Plugin for GlobalsPlugin {
             render_app
                 .init_resource::<GlobalsBuffer>()
                 .init_resource::<Time>()
-                .add_systems(ExtractSchedule, (extract_frame_count, extract_time))
+                .add_systems(ExtractSchedule, (extract_frame_count, extract_time).run_if(on_primary_world))
                 .add_systems(
                     Render,
                     prepare_globals_buffer.in_set(RenderSystems::PrepareResources),

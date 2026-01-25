@@ -2,7 +2,7 @@ use crate::{
     render_resource::AsBindGroupError, ExtractSchedule, MainWorld, Render, RenderApp,
     RenderSystems, Res,
 };
-use bevy_app::{App, Plugin, SubApp};
+use bevy_app::{on_primary_world, App, Plugin, SubApp};
 use bevy_asset::RenderAssetUsages;
 use bevy_asset::{Asset, AssetEvent, AssetId, Assets, UntypedAssetId};
 use bevy_ecs::{
@@ -128,7 +128,10 @@ impl<A: ErasedRenderAsset, AFTER: ErasedRenderAssetDependency + 'static> Plugin
                 .init_resource::<PrepareNextFrameAssets<A>>()
                 .add_systems(
                     ExtractSchedule,
-                    extract_erased_render_asset::<A>.in_set(AssetExtractionSystems),
+                    // Only extract on primary world - uses cached SystemState
+                    extract_erased_render_asset::<A>
+                        .in_set(AssetExtractionSystems)
+                        .run_if(on_primary_world),
                 );
             AFTER::register_system(
                 render_app,

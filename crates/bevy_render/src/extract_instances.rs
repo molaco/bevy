@@ -6,13 +6,14 @@
 
 use core::marker::PhantomData;
 
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_camera::visibility::ViewVisibility;
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::{
     prelude::Entity,
     query::{QueryFilter, QueryItem, ReadOnlyQueryData},
     resource::Resource,
+    schedule::IntoScheduleConfigs,
     system::{Query, ResMut},
 };
 
@@ -98,9 +99,9 @@ where
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.init_resource::<ExtractedInstances<EI>>();
             if self.only_extract_visible {
-                render_app.add_systems(ExtractSchedule, extract_visible::<EI>);
+                render_app.add_systems(ExtractSchedule, extract_visible::<EI>.run_if(on_primary_world));
             } else {
-                render_app.add_systems(ExtractSchedule, extract_all::<EI>);
+                render_app.add_systems(ExtractSchedule, extract_all::<EI>.run_if(on_primary_world));
             }
         }
     }

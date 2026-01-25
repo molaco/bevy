@@ -1,6 +1,6 @@
-use bevy_app::{Plugin, PreUpdate};
+use bevy_app::{on_primary_world, Plugin, PreUpdate};
 use bevy_diagnostic::{Diagnostic, DiagnosticPath, Diagnostics, RegisterDiagnostic};
-use bevy_ecs::{resource::Resource, system::Res};
+use bevy_ecs::{resource::Resource, schedule::IntoScheduleConfigs, system::Res};
 use bevy_platform::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::{mesh::allocator::MeshAllocator, Extract, ExtractSchedule, RenderApp};
@@ -48,7 +48,7 @@ impl Plugin for MeshAllocatorDiagnosticPlugin {
         .add_systems(PreUpdate, add_mesh_allocator_measurement);
 
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.add_systems(ExtractSchedule, measure_allocator);
+            render_app.add_systems(ExtractSchedule, measure_allocator.run_if(on_primary_world));
         }
     }
 }

@@ -2,7 +2,7 @@
 //! as *hierarchical levels of detail* or *HLOD*s.
 
 use super::VisibilityRange;
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_ecs::{
     entity::Entity,
     lifecycle::RemovedComponents,
@@ -49,7 +49,7 @@ impl Plugin for RenderVisibilityRangePlugin {
 
         render_app
             .init_resource::<RenderVisibilityRanges>()
-            .add_systems(ExtractSchedule, extract_visibility_ranges)
+            .add_systems(ExtractSchedule, extract_visibility_ranges.run_if(on_primary_world))
             .add_systems(
                 Render,
                 write_render_visibility_ranges.in_set(RenderSystems::PrepareResourcesFlush),

@@ -4,7 +4,7 @@ use crate::{
     renderer::{RenderAdapter, RenderDevice, RenderInstance},
     Extract, ExtractSchedule, Render, RenderApp, RenderSystems,
 };
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_ecs::{entity::EntityHashMap, prelude::*};
 use bevy_log::{debug, info, warn};
 use bevy_platform::collections::HashSet;
@@ -34,7 +34,7 @@ impl Plugin for WindowRenderPlugin {
             render_app
                 .init_resource::<ExtractedWindows>()
                 .init_resource::<WindowSurfaces>()
-                .add_systems(ExtractSchedule, extract_windows)
+                .add_systems(ExtractSchedule, extract_windows.run_if(on_primary_world))
                 .add_systems(
                     Render,
                     create_surfaces

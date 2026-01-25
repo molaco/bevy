@@ -8,7 +8,7 @@ use core::any::type_name;
 use core::marker::PhantomData;
 
 use crate::{core_2d::graph::Core2d, core_3d::graph::Core3d, FullscreenShader};
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_asset::AssetServer;
 use bevy_camera::{Camera2d, Camera3d};
 use bevy_ecs::{
@@ -16,6 +16,7 @@ use bevy_ecs::{
     entity::Entity,
     query::{Added, Has, QueryItem},
     resource::Resource,
+    schedule::IntoScheduleConfigs,
     system::{Commands, Res},
     world::{FromWorld, World},
 };
@@ -93,7 +94,7 @@ impl<T: FullscreenMaterial> Plugin for FullscreenMaterialPlugin<T> {
         } else {
             // If there was no sub_graph specified we try to determine the graph based on the camera
             // it gets added to.
-            render_app.add_systems(ExtractSchedule, extract_on_add::<T>);
+            render_app.add_systems(ExtractSchedule, extract_on_add::<T>.run_if(on_primary_world));
         }
     }
 }

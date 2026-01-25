@@ -1,4 +1,4 @@
-use bevy_app::Plugin;
+use bevy_app::{on_primary_world, Plugin};
 use bevy_asset::{embedded_asset, load_embedded_asset, AssetId, AssetServer, Handle};
 use bevy_camera::{visibility::ViewVisibility, Camera2d};
 use bevy_render::RenderStartup;
@@ -84,7 +84,7 @@ impl Plugin for Mesh2dRenderPlugin {
                         load_mesh2d_bindings,
                     ),
                 )
-                .add_systems(ExtractSchedule, extract_mesh2d)
+                .add_systems(ExtractSchedule, extract_mesh2d.run_if(on_primary_world))
                 .add_systems(
                     Render,
                     (

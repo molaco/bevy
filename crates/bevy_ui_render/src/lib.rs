@@ -237,6 +237,9 @@ impl Plugin for UiRenderPlugin {
                     .chain(),
             )
             .add_systems(RenderStartup, init_ui_pipeline)
+            // UI extraction only runs on primary world (world 0) because these systems
+            // have internal state (SystemState) that doesn't support multi-world extraction.
+            // Secondary worlds are for chart data only, no UI elements.
             .add_systems(
                 ExtractSchedule,
                 (
@@ -250,7 +253,8 @@ impl Plugin for UiRenderPlugin {
                     extract_text_sections.in_set(RenderUiSystems::ExtractText),
                     #[cfg(feature = "bevy_ui_debug")]
                     debug_overlay::extract_debug_overlay.in_set(RenderUiSystems::ExtractDebug),
-                ),
+                )
+                    .run_if(on_primary_world),
             )
             .add_systems(
                 Render,

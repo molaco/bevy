@@ -2,11 +2,12 @@
 
 use core::{hash::Hash, ops::Range};
 
-use bevy_app::prelude::*;
+use bevy_app::{on_primary_world, prelude::*};
 use bevy_asset::*;
 use bevy_camera::visibility::InheritedVisibility;
 use bevy_color::{Alpha, ColorToComponents, LinearRgba};
 use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::{
     prelude::Component,
     system::{
@@ -54,7 +55,9 @@ impl Plugin for BoxShadowPlugin {
                 .add_systems(RenderStartup, init_box_shadow_pipeline)
                 .add_systems(
                     ExtractSchedule,
-                    extract_shadows.in_set(RenderUiSystems::ExtractBoxShadows),
+                    extract_shadows
+                        .in_set(RenderUiSystems::ExtractBoxShadows)
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

@@ -2,7 +2,7 @@ use crate::{
     init_mesh_2d_pipeline, DrawMesh2d, Mesh2dPipeline, Mesh2dPipelineKey, RenderMesh2dInstances,
     SetMesh2dBindGroup, SetMesh2dViewBindGroup, ViewKeyCache, ViewSpecializationTicks,
 };
-use bevy_app::{App, Plugin, PostUpdate, Startup, Update};
+use bevy_app::{on_primary_world, App, Plugin, PostUpdate, Startup, Update};
 use bevy_asset::{
     embedded_asset, load_embedded_asset, prelude::AssetChanged, AsAssetId, Asset, AssetApp,
     AssetEventSystems, AssetId, AssetServer, Assets, Handle, UntypedAssetId,
@@ -137,7 +137,8 @@ impl Plugin for Wireframe2dPlugin {
                     extract_wireframe_2d_camera,
                     extract_wireframe_entities_needing_specialization,
                     extract_wireframe_materials,
-                ),
+                )
+                    .run_if(on_primary_world),
             )
             .add_systems(
                 Render,

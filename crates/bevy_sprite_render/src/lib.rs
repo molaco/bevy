@@ -99,6 +99,9 @@ impl Plugin for SpriteRenderPlugin {
                 .init_resource::<SpriteBatches>()
                 .add_render_command::<Transparent2d, DrawSprite>()
                 .add_systems(RenderStartup, init_sprite_pipeline)
+                // Sprite extraction only runs on primary world (world 0) because these systems
+                // access Assets<TextureAtlasLayout> which only exists in the main world.
+                // Secondary worlds are for chart data only, no sprite elements.
                 .add_systems(
                     ExtractSchedule,
                     (
@@ -106,7 +109,8 @@ impl Plugin for SpriteRenderPlugin {
                         extract_sprite_events,
                         #[cfg(feature = "bevy_text")]
                         extract_text2d_sprite.after(SpriteSystems::ExtractSprites),
-                    ),
+                    )
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

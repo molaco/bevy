@@ -108,6 +108,42 @@ impl Plugin for SyncWorldPlugin {
         );
     }
 }
+
+/// Initializes render world synchronization resources on an additional main world.
+///
+/// When creating additional main worlds for multi-world rendering, each world needs
+/// to have `PendingSyncEntity` initialized for entity synchronization to work.
+/// This function sets up the necessary resources and observers.
+///
+/// # Example
+///
+/// ```ignore
+/// // After creating an additional world
+/// let world_idx = app.create_world();
+/// let sub_app = app.world_at_mut(world_idx);
+///
+/// // Initialize render resources on the new world
+/// init_render_resources_for_world(sub_app);
+/// ```
+pub fn init_render_resources_for_world(sub_app: &mut bevy_app::SubApp) {
+    let world = sub_app.world_mut();
+    world.init_resource::<PendingSyncEntity>();
+    world.add_observer(
+        |add: On<Add, SyncToRenderWorld>, mut pending: ResMut<PendingSyncEntity>| {
+            pending.push(EntityRecord::Added(add.entity));
+        },
+    );
+    world.add_observer(
+        |remove: On<Remove, SyncToRenderWorld>,
+         mut pending: ResMut<PendingSyncEntity>,
+         query: Query<&RenderEntity>| {
+            if let Ok(e) = query.get(remove.entity) {
+                pending.push(EntityRecord::Removed(*e));
+            };
+        },
+    );
+}
+
 /// Marker component that indicates that its entity needs to be synchronized to the render world.
 ///
 /// This component is automatically added as a required component by [`ExtractComponentPlugin`] and [`SyncComponentPlugin`].
@@ -211,7 +247,7 @@ pub struct TemporaryRenderEntity;
 
 /// A record enum to what entities with [`SyncToRenderWorld`] have been added or removed.
 #[derive(Debug)]
-pub(crate) enum EntityRecord {
+pub enum EntityRecord {
     /// When an entity is spawned on the main world, notify the render world so that it can spawn a corresponding
     /// entity. This contains the main world entity.
     Added(Entity),
@@ -223,9 +259,12 @@ pub(crate) enum EntityRecord {
     ComponentRemoved(Entity),
 }
 
-// Entity Record in MainWorld pending to Sync
+/// Entity records in MainWorld pending to sync with render world.
+///
+/// This resource tracks entities that have been added/removed with `SyncToRenderWorld`
+/// component since the last extraction. It is processed during the extract phase.
 #[derive(Resource, Default, Deref, DerefMut)]
-pub(crate) struct PendingSyncEntity {
+pub struct PendingSyncEntity {
     records: Vec<EntityRecord>,
 }
 

@@ -62,7 +62,7 @@ pub mod prelude {
             PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop,
             RunFixedMainLoopSystems, SpawnScene, Startup, Update,
         },
-        sub_app::SubApp,
+        sub_app::{on_primary_world, SubApp},
         Plugin, PluginGroup, TaskPoolOptions, TaskPoolPlugin,
     };
 }

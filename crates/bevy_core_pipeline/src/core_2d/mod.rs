@@ -50,7 +50,7 @@ use crate::{
     tonemapping::{DebandDither, Tonemapping, TonemappingNode},
     upscaling::UpscalingNode,
 };
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_math::FloatOrd;
 use bevy_render::{
@@ -98,7 +98,7 @@ impl Plugin for Core2dPlugin {
             .init_resource::<ViewSortedRenderPhases<Transparent2d>>()
             .init_resource::<ViewBinnedRenderPhases<Opaque2d>>()
             .init_resource::<ViewBinnedRenderPhases<AlphaMask2d>>()
-            .add_systems(ExtractSchedule, extract_core_2d_camera_phases)
+            .add_systems(ExtractSchedule, extract_core_2d_camera_phases.run_if(on_primary_world))
             .add_systems(
                 Render,
                 (

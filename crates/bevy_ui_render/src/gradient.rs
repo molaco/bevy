@@ -5,6 +5,9 @@ use core::{
 };
 
 use super::shader_flags::BORDER_ALL;
+use bevy_app::on_primary_world;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+
 use crate::*;
 use bevy_asset::*;
 use bevy_color::{ColorToComponents, Hsla, Hsva, LinearRgba, Oklaba, Oklcha, Srgba};
@@ -58,7 +61,8 @@ impl Plugin for GradientPlugin {
                     ExtractSchedule,
                     extract_gradients
                         .in_set(RenderUiSystems::ExtractGradient)
-                        .after(extract_uinode_background_colors),
+                        .after(extract_uinode_background_colors)
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

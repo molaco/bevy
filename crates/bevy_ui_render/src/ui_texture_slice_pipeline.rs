@@ -1,5 +1,8 @@
 use core::{hash::Hash, ops::Range};
 
+use bevy_app::on_primary_world;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+
 use crate::*;
 use bevy_asset::*;
 use bevy_color::{ColorToComponents, LinearRgba};
@@ -48,7 +51,9 @@ impl Plugin for UiTextureSlicerPlugin {
                 .add_systems(RenderStartup, init_ui_texture_slice_pipeline)
                 .add_systems(
                     ExtractSchedule,
-                    extract_ui_texture_slices.in_set(RenderUiSystems::ExtractTextureSlice),
+                    extract_ui_texture_slices
+                        .in_set(RenderUiSystems::ExtractTextureSlice)
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

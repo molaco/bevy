@@ -12,7 +12,7 @@ use crate::{
     ExtractSchedule, MainWorld, Render, RenderApp, RenderStartup, RenderSystems,
 };
 use alloc::{borrow::Cow, sync::Arc};
-use bevy_app::{First, Plugin, Update};
+use bevy_app::{on_primary_world, First, Plugin, Update};
 use bevy_asset::{embedded_asset, load_embedded_asset, AssetServer, Handle, RenderAssetUsages};
 use bevy_camera::{ManualTextureViewHandle, NormalizedRenderTarget, RenderTarget};
 use bevy_derive::{Deref, DerefMut};
@@ -428,7 +428,7 @@ impl Plugin for ScreenshotPlugin {
             .init_resource::<RenderScreenshotsPrepared>()
             .init_resource::<SpecializedRenderPipelines<ScreenshotToScreenPipeline>>()
             .add_systems(RenderStartup, init_screenshot_to_screen_pipeline)
-            .add_systems(ExtractSchedule, extract_screenshots.ambiguous_with_all())
+            .add_systems(ExtractSchedule, extract_screenshots.ambiguous_with_all().run_if(on_primary_world))
             .add_systems(
                 Render,
                 prepare_screenshots

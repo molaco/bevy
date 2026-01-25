@@ -1,8 +1,8 @@
 use core::{any::type_name, marker::PhantomData};
 
-use bevy_app::{Plugin, PreUpdate};
+use bevy_app::{on_primary_world, Plugin, PreUpdate};
 use bevy_diagnostic::{Diagnostic, DiagnosticPath, Diagnostics, RegisterDiagnostic};
-use bevy_ecs::{resource::Resource, system::Res};
+use bevy_ecs::{resource::Resource, schedule::IntoScheduleConfigs, system::Res};
 use bevy_platform::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::{
@@ -41,7 +41,7 @@ impl<A: ErasedRenderAsset> Plugin for ErasedRenderAssetDiagnosticPlugin<A> {
         .add_systems(PreUpdate, add_erased_render_asset_measurement::<A>);
 
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.add_systems(ExtractSchedule, measure_erased_render_asset::<A>);
+            render_app.add_systems(ExtractSchedule, measure_erased_render_asset::<A>.run_if(on_primary_world));
         }
     }
 }

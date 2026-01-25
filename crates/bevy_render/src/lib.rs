@@ -89,7 +89,7 @@ use crate::{
 };
 use alloc::sync::Arc;
 use batching::gpu_preprocessing::BatchingPlugin;
-use bevy_app::{App, AppLabel, Plugin, SubApp};
+use bevy_app::{on_primary_world, App, AppLabel, Plugin, SubApp};
 use bevy_asset::{AssetApp, AssetServer};
 use bevy_ecs::{
     prelude::*,
@@ -482,7 +482,7 @@ impl Plugin for RenderPlugin {
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.init_resource::<RenderAssetBytesPerFrameLimiter>();
             render_app
-                .add_systems(ExtractSchedule, extract_render_asset_bytes_per_frame)
+                .add_systems(ExtractSchedule, extract_render_asset_bytes_per_frame.run_if(on_primary_world))
                 .add_systems(
                     Render,
                     reset_render_asset_bytes_per_frame.in_set(RenderSystems::Cleanup),
@@ -584,7 +584,7 @@ unsafe fn initialize_render_app(app: &mut App) {
         .add_schedule(Render::base_schedule())
         .init_resource::<render_graph::RenderGraph>()
         .insert_resource(app.world().resource::<AssetServer>().clone())
-        .add_systems(ExtractSchedule, PipelineCache::extract_shaders)
+        .add_systems(ExtractSchedule, PipelineCache::extract_shaders.run_if(on_primary_world))
         .add_systems(
             Render,
             (
@@ -632,6 +632,36 @@ unsafe fn initialize_render_app(app: &mut App) {
     render_app.insert_resource(sender);
     app.insert_resource(receiver);
     app.insert_sub_app(RenderApp, render_app);
+}
+
+/// Initializes all required render resources for an additional main world.
+///
+/// When creating additional main worlds for multi-world rendering, each world needs
+/// various render-related resources initialized. This function sets up:
+/// - `ScratchMainWorld` - Used during extraction
+/// - `PendingSyncEntity` - For entity synchronization
+/// - Observer hooks for `SyncToRenderWorld` component
+///
+/// Call this function after creating an additional world with `app.create_world()`.
+///
+/// # Example
+///
+/// ```ignore
+/// use bevy::render::init_render_resources_for_world;
+///
+/// // Create an additional world
+/// let world_idx = app.create_world();
+/// let sub_app = app.world_at_mut(world_idx);
+///
+/// // Initialize render resources on the new world
+/// init_render_resources_for_world(sub_app);
+/// ```
+pub fn init_multi_world_render_resources(sub_app: &mut SubApp) {
+    // Initialize ScratchMainWorld - required for extract phase
+    sub_app.init_resource::<ScratchMainWorld>();
+
+    // Initialize entity sync resources
+    sync_world::init_render_resources_for_world(sub_app);
 }
 
 /// Applies the commands from the extract schedule. This happens during

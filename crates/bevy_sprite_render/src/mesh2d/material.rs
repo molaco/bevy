@@ -3,7 +3,7 @@ use crate::{
     RenderMesh2dInstances, SetMesh2dBindGroup, SetMesh2dViewBindGroup, ViewKeyCache,
     ViewSpecializationTicks,
 };
-use bevy_app::{App, Plugin, PostUpdate};
+use bevy_app::{on_primary_world, App, Plugin, PostUpdate};
 use bevy_asset::prelude::AssetChanged;
 use bevy_asset::{AsAssetId, Asset, AssetApp, AssetEventSystems, AssetId, AssetServer, Handle};
 use bevy_camera::visibility::ViewVisibility;
@@ -300,7 +300,8 @@ where
                     (
                         extract_entities_needs_specialization::<M>.after(extract_cameras),
                         extract_mesh_materials_2d::<M>,
-                    ),
+                    )
+                        .run_if(on_primary_world),
                 )
                 .add_systems(
                     Render,

@@ -86,7 +86,7 @@ use bevy_render::{
 pub use main_opaque_pass_3d_node::*;
 pub use main_transparent_pass_3d_node::*;
 
-use bevy_app::{App, Plugin, PostUpdate};
+use bevy_app::{on_primary_world, App, Plugin, PostUpdate};
 use bevy_asset::UntypedAssetId;
 use bevy_color::LinearRgba;
 use bevy_ecs::prelude::*;
@@ -170,8 +170,8 @@ impl Plugin for Core3dPlugin {
             .init_resource::<ViewBinnedRenderPhases<AlphaMask3dDeferred>>()
             .init_resource::<ViewSortedRenderPhases<Transmissive3d>>()
             .init_resource::<ViewSortedRenderPhases<Transparent3d>>()
-            .add_systems(ExtractSchedule, extract_core_3d_camera_phases)
-            .add_systems(ExtractSchedule, extract_camera_prepass_phase)
+            .add_systems(ExtractSchedule, extract_core_3d_camera_phases.run_if(on_primary_world))
+            .add_systems(ExtractSchedule, extract_camera_prepass_phase.run_if(on_primary_world))
             .add_systems(
                 Render,
                 (

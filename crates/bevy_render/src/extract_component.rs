@@ -5,7 +5,7 @@ use crate::{
     sync_world::RenderEntity,
     Extract, ExtractSchedule, Render, RenderApp, RenderSystems,
 };
-use bevy_app::{App, Plugin};
+use bevy_app::{on_primary_world, App, Plugin};
 use bevy_camera::visibility::ViewVisibility;
 use bevy_ecs::{
     bundle::NoBundleEffect,
@@ -189,9 +189,15 @@ impl<C: ExtractComponent> Plugin for ExtractComponentPlugin<C> {
 
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             if self.only_extract_visible {
-                render_app.add_systems(ExtractSchedule, extract_visible_components::<C>);
+                render_app.add_systems(
+                    ExtractSchedule,
+                    extract_visible_components::<C>.run_if(on_primary_world),
+                );
             } else {
-                render_app.add_systems(ExtractSchedule, extract_components::<C>);
+                render_app.add_systems(
+                    ExtractSchedule,
+                    extract_components::<C>.run_if(on_primary_world),
+                );
             }
         }
     }
