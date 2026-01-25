@@ -155,7 +155,7 @@ unsafe impl EntityEquivalent for RenderEntity {}
 /// Component added on the render world entities to keep track of the corresponding main world entity.
 ///
 /// Can also be used as a newtype wrapper for main world entities.
-#[derive(Component, Copy, Clone, Debug, Eq, Hash, PartialEq, PartialOrd, Ord, Reflect)]
+#[derive(Component, Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord, Reflect)]
 #[reflect(Component, Clone)]
 pub struct MainEntity {
     pub world_id: usize,
@@ -186,6 +186,12 @@ impl From<Entity> for MainEntity {
 impl ContainsEntity for MainEntity {
     fn entity(&self) -> Entity {
         self.id()
+    }
+}
+
+impl core::hash::Hash for MainEntity {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.entity.hash(state);
     }
 }
 
