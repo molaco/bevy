@@ -107,6 +107,8 @@ pub struct SubApp {
     /// A function that gives mutable access to two app worlds. This is primarily
     /// intended for copying data from the main world to secondary worlds.
     extract: Option<ExtractFn>,
+    /// Whether this world is active (inactive worlds skip update/extract).
+    active: bool,
 }
 
 impl Debug for SubApp {
@@ -127,6 +129,7 @@ impl Default for SubApp {
             plugins_state: PluginsState::Adding,
             update_schedule: None,
             extract: None,
+            active: true,
         }
     }
 }
@@ -157,6 +160,22 @@ impl SubApp {
     /// Returns a mutable reference to the [`World`].
     pub fn world_mut(&mut self) -> &mut World {
         &mut self.world
+    }
+
+    /// Returns whether this world is active.
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
+    /// Sets whether this world is active.
+    pub fn set_active(&mut self, active: bool) {
+        self.active = active;
+    }
+
+    /// Replace the internal world with a fresh one and reinitialize core resources.
+    pub fn reset_world(&mut self) {
+        self.world = World::new();
+        self.world.init_resource::<Schedules>();
     }
 
     /// Runs the default schedule.
@@ -533,6 +552,8 @@ pub struct SubApps {
     pub worlds: Vec<SubApp>,
     /// Other, labeled sub-apps (like RenderApp).
     pub sub_apps: HashMap<InternedAppLabel, SubApp>,
+    /// Indices of deactivated worlds available for reuse.
+    pub(crate) free_worlds: Vec<usize>,
 }
 
 impl Default for SubApps {
@@ -540,6 +561,7 @@ impl Default for SubApps {
         Self {
             worlds: vec![SubApp::default()],
             sub_apps: HashMap::default(),
+            free_worlds: Vec::new(),
         }
     }
 }
@@ -559,14 +581,32 @@ impl SubApps {
         &mut self.worlds[0]
     }
 
+    /// Marks a world index as available for reuse.
+    pub fn mark_for_reuse(&mut self, idx: usize) {
+        if idx == 0 || idx >= self.worlds.len() {
+            return;
+        }
+        if !self.free_worlds.contains(&idx) {
+            self.free_worlds.push(idx);
+        }
+    }
+
+    /// Pops a free world index if available.
+    pub fn pop_free_world(&mut self) -> Option<usize> {
+        self.free_worlds.pop()
+    }
+
     /// Calls [`update`](SubApp::update) for the main sub-app, and then calls
     /// [`extract`](SubApp::extract) and [`update`](SubApp::update) for the rest.
     pub fn update(&mut self) {
         #[cfg(feature = "trace")]
         let _bevy_update_span = info_span!("update").entered();
 
-        // Run schedules for all main worlds
+        // Run schedules for all active main worlds
         for (_idx, world) in self.worlds.iter_mut().enumerate() {
+            if !world.is_active() {
+                continue;
+            }
             #[cfg(feature = "trace")]
             let _bevy_frame_update_span = info_span!("main app", world_id = _idx).entered();
             world.run_default_schedule();
@@ -581,8 +621,11 @@ impl SubApps {
             // Insert NumWorlds resource before extraction cycle
             sub_app.world.insert_resource(NumWorlds(num_worlds));
 
-            // Extract from each main world in sequence
+            // Extract from each active main world in sequence
             for (world_idx, main_world) in self.worlds.iter_mut().enumerate() {
+                if !main_world.is_active() {
+                    continue;
+                }
                 #[cfg(feature = "trace")]
                 let _extract_span = info_span!("extract", world_id = world_idx).entered();
 

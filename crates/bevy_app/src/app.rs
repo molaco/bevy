@@ -150,6 +150,7 @@ impl App {
             sub_apps: SubApps {
                 worlds: vec![SubApp::new()],
                 sub_apps: HashMap::default(),
+                free_worlds: Vec::new(),
             },
             runner: Box::new(run_once),
             default_error_handler: None,
@@ -1129,11 +1130,63 @@ impl App {
     /// The new world will have its update schedule set to `Main` by default.
     /// Use this for multi-world rendering where each world represents an independent scene.
     pub fn create_world(&mut self) -> usize {
+        if let Some(idx) = self.sub_apps.pop_free_world() {
+            let sub_app = &mut self.sub_apps.worlds[idx];
+            sub_app.reset_world();
+            sub_app.update_schedule = Some(Main.intern());
+            sub_app.set_active(true);
+            return idx;
+        }
+
         let mut sub_app = SubApp::new();
         sub_app.update_schedule = Some(Main.intern());
         let idx = self.sub_apps.worlds.len();
         self.sub_apps.worlds.push(sub_app);
         idx
+    }
+
+    /// Activates the world at the given index.
+    pub fn activate_world(&mut self, idx: usize) {
+        if let Some(world) = self.sub_apps.worlds.get_mut(idx) {
+            world.set_active(true);
+        }
+    }
+
+    /// Deactivates the world at the given index.
+    ///
+    /// World 0 is reserved as the primary world and cannot be deactivated.
+    /// This is a no-op when `idx == 0`.
+    pub fn deactivate_world(&mut self, idx: usize) {
+        if idx == 0 {
+            log::warn!("deactivate_world: world 0 cannot be deactivated");
+            return;
+        }
+        if let Some(world) = self.sub_apps.worlds.get_mut(idx) {
+            world.set_active(false);
+        }
+    }
+
+    /// Marks the world at the given index as available for reuse.
+    pub fn mark_world_for_reuse(&mut self, idx: usize) {
+        self.sub_apps.mark_for_reuse(idx);
+    }
+
+    /// Returns whether the world at the given index is active.
+    pub fn is_world_active(&self, idx: usize) -> bool {
+        self.sub_apps
+            .worlds
+            .get(idx)
+            .map(SubApp::is_active)
+            .unwrap_or(false)
+    }
+
+    /// Returns the number of active worlds.
+    pub fn active_world_count(&self) -> usize {
+        self.sub_apps
+            .worlds
+            .iter()
+            .filter(|w| w.is_active())
+            .count()
     }
 
     /// Returns the number of main worlds.
