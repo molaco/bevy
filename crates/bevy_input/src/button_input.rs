@@ -153,6 +153,15 @@ where
         }
     }
 
+    /// Registers a repeat press for the given `input`.
+    ///
+    /// Unlike [`press`](Self::press), this always marks the input as `just_pressed`,
+    /// even if it was already held. Used for OS key-repeat events.
+    pub fn press_repeat(&mut self, input: T) {
+        self.pressed.insert(input.clone());
+        self.just_pressed.insert(input);
+    }
+
     /// Returns `true` if the `input` has been pressed.
     pub fn pressed(&self, input: T) -> bool {
         self.pressed.contains(&input)

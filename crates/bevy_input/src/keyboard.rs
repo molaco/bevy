@@ -172,20 +172,18 @@ pub fn keyboard_input_system(
     key_input.bypass_change_detection().clear();
 
     for event in keyboard_input_reader.read() {
-        let KeyboardInput {
-            key_code,
-            logical_key,
-            state,
-            ..
-        } = event;
-        match state {
+        match event.state {
+            ButtonState::Pressed if event.repeat => {
+                keycode_input.press_repeat(event.key_code);
+                key_input.press_repeat(event.logical_key.clone());
+            }
             ButtonState::Pressed => {
-                keycode_input.press(*key_code);
-                key_input.press(logical_key.clone());
+                keycode_input.press(event.key_code);
+                key_input.press(event.logical_key.clone());
             }
             ButtonState::Released => {
-                keycode_input.release(*key_code);
-                key_input.release(logical_key.clone());
+                keycode_input.release(event.key_code);
+                key_input.release(event.logical_key.clone());
             }
         }
     }
