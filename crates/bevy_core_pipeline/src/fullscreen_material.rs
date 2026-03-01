@@ -94,7 +94,10 @@ impl<T: FullscreenMaterial> Plugin for FullscreenMaterialPlugin<T> {
         } else {
             // If there was no sub_graph specified we try to determine the graph based on the camera
             // it gets added to.
-            render_app.add_systems(ExtractSchedule, extract_on_add::<T>.run_if(on_primary_world));
+            render_app.add_systems(
+                ExtractSchedule,
+                extract_on_add::<T>.run_if(on_primary_world),
+            );
         }
     }
 }

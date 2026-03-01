@@ -99,7 +99,10 @@ where
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.init_resource::<ExtractedInstances<EI>>();
             if self.only_extract_visible {
-                render_app.add_systems(ExtractSchedule, extract_visible::<EI>.run_if(on_primary_world));
+                render_app.add_systems(
+                    ExtractSchedule,
+                    extract_visible::<EI>.run_if(on_primary_world),
+                );
             } else {
                 render_app.add_systems(ExtractSchedule, extract_all::<EI>.run_if(on_primary_world));
             }

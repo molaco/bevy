@@ -20,7 +20,10 @@ impl Plugin for GlobalsPlugin {
             render_app
                 .init_resource::<GlobalsBuffer>()
                 .init_resource::<Time>()
-                .add_systems(ExtractSchedule, (extract_frame_count, extract_time).run_if(on_primary_world))
+                .add_systems(
+                    ExtractSchedule,
+                    (extract_frame_count, extract_time).run_if(on_primary_world),
+                )
                 .add_systems(
                     Render,
                     prepare_globals_buffer.in_set(RenderSystems::PrepareResources),

@@ -37,7 +37,10 @@ impl<A: RenderAsset> Plugin for RenderAssetDiagnosticPlugin<A> {
         .add_systems(PreUpdate, add_render_asset_measurement::<A>);
 
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.add_systems(ExtractSchedule, measure_render_asset::<A>.run_if(on_primary_world));
+            render_app.add_systems(
+                ExtractSchedule,
+                measure_render_asset::<A>.run_if(on_primary_world),
+            );
         }
     }
 }

@@ -428,7 +428,12 @@ impl Plugin for ScreenshotPlugin {
             .init_resource::<RenderScreenshotsPrepared>()
             .init_resource::<SpecializedRenderPipelines<ScreenshotToScreenPipeline>>()
             .add_systems(RenderStartup, init_screenshot_to_screen_pipeline)
-            .add_systems(ExtractSchedule, extract_screenshots.ambiguous_with_all().run_if(on_primary_world))
+            .add_systems(
+                ExtractSchedule,
+                extract_screenshots
+                    .ambiguous_with_all()
+                    .run_if(on_primary_world),
+            )
             .add_systems(
                 Render,
                 prepare_screenshots

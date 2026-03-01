@@ -482,7 +482,10 @@ impl Plugin for RenderPlugin {
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.init_resource::<RenderAssetBytesPerFrameLimiter>();
             render_app
-                .add_systems(ExtractSchedule, extract_render_asset_bytes_per_frame.run_if(on_primary_world))
+                .add_systems(
+                    ExtractSchedule,
+                    extract_render_asset_bytes_per_frame.run_if(on_primary_world),
+                )
                 .add_systems(
                     Render,
                     reset_render_asset_bytes_per_frame.in_set(RenderSystems::Cleanup),
@@ -586,7 +589,10 @@ unsafe fn initialize_render_app(app: &mut App) {
         .add_schedule(Render::base_schedule())
         .init_resource::<render_graph::RenderGraph>()
         .insert_resource(app.world().resource::<AssetServer>().clone())
-        .add_systems(ExtractSchedule, PipelineCache::extract_shaders.run_if(on_primary_world))
+        .add_systems(
+            ExtractSchedule,
+            PipelineCache::extract_shaders.run_if(on_primary_world),
+        )
         .add_systems(
             Render,
             (

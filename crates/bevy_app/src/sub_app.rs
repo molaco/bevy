@@ -618,8 +618,11 @@ impl SubApps {
             #[cfg(feature = "trace")]
             let _sub_app_span = info_span!("sub app", name = ?_label).entered();
 
-            // Insert NumWorlds resource before extraction cycle
-            sub_app.world.insert_resource(NumWorlds(num_worlds));
+            // Only insert NumWorlds if changed to avoid unnecessary change detection triggers
+            let current_num = sub_app.world.get_resource::<NumWorlds>().map(|n| n.0);
+            if current_num != Some(num_worlds) {
+                sub_app.world.insert_resource(NumWorlds(num_worlds));
+            }
 
             // Extract from each active main world in sequence
             for (world_idx, main_world) in self.worlds.iter_mut().enumerate() {
@@ -629,8 +632,14 @@ impl SubApps {
                 #[cfg(feature = "trace")]
                 let _extract_span = info_span!("extract", world_id = world_idx).entered();
 
-                // Insert CurrentWorldId so extraction systems know which world they're extracting from
-                sub_app.world.insert_resource(CurrentWorldId(world_idx));
+                // Mutate existing CurrentWorldId instead of re-inserting to avoid change detection
+                if let Some(mut current) = sub_app.world.get_resource_mut::<CurrentWorldId>() {
+                    if current.0 != world_idx {
+                        current.0 = world_idx;
+                    }
+                } else {
+                    sub_app.world.insert_resource(CurrentWorldId(world_idx));
+                }
 
                 // Call extract for this world - the extract closure handles entity sync internally
                 sub_app.extract(&mut main_world.world);

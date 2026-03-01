@@ -170,8 +170,14 @@ impl Plugin for Core3dPlugin {
             .init_resource::<ViewBinnedRenderPhases<AlphaMask3dDeferred>>()
             .init_resource::<ViewSortedRenderPhases<Transmissive3d>>()
             .init_resource::<ViewSortedRenderPhases<Transparent3d>>()
-            .add_systems(ExtractSchedule, extract_core_3d_camera_phases.run_if(on_primary_world))
-            .add_systems(ExtractSchedule, extract_camera_prepass_phase.run_if(on_primary_world))
+            .add_systems(
+                ExtractSchedule,
+                extract_core_3d_camera_phases.run_if(on_primary_world),
+            )
+            .add_systems(
+                ExtractSchedule,
+                extract_camera_prepass_phase.run_if(on_primary_world),
+            )
             .add_systems(
                 Render,
                 (

@@ -98,7 +98,10 @@ impl Plugin for Core2dPlugin {
             .init_resource::<ViewSortedRenderPhases<Transparent2d>>()
             .init_resource::<ViewBinnedRenderPhases<Opaque2d>>()
             .init_resource::<ViewBinnedRenderPhases<AlphaMask2d>>()
-            .add_systems(ExtractSchedule, extract_core_2d_camera_phases.run_if(on_primary_world))
+            .add_systems(
+                ExtractSchedule,
+                extract_core_2d_camera_phases.run_if(on_primary_world),
+            )
             .add_systems(
                 Render,
                 (

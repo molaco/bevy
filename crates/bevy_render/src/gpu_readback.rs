@@ -56,7 +56,10 @@ impl Plugin for GpuReadbackPlugin {
                 .init_resource::<GpuReadbackBufferPool>()
                 .init_resource::<GpuReadbacks>()
                 .insert_resource(GpuReadbackMaxUnusedFrames(self.max_unused_frames))
-                .add_systems(ExtractSchedule, sync_readbacks.ambiguous_with_all().run_if(on_primary_world))
+                .add_systems(
+                    ExtractSchedule,
+                    sync_readbacks.ambiguous_with_all().run_if(on_primary_world),
+                )
                 .add_systems(
                     Render,
                     (

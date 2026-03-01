@@ -92,6 +92,8 @@ pub struct App {
     /// [`WinitPlugin`]: https://docs.rs/bevy/latest/bevy/winit/struct.WinitPlugin.html
     /// [`ScheduleRunnerPlugin`]: https://docs.rs/bevy/latest/bevy/app/struct.ScheduleRunnerPlugin.html
     pub(crate) runner: RunnerFn,
+    /// Optional hook invoked before each update.
+    pub(crate) before_update: Option<Box<dyn FnMut(&mut App)>>,
     default_error_handler: Option<ErrorHandler>,
 }
 
@@ -153,6 +155,7 @@ impl App {
                 free_worlds: Vec::new(),
             },
             runner: Box::new(run_once),
+            before_update: None,
             default_error_handler: None,
         }
     }
@@ -162,7 +165,10 @@ impl App {
         if self.is_building_plugins() {
             panic!("App::update() was called while a plugin was building.");
         }
-
+        if let Some(mut hook) = self.before_update.take() {
+            hook(self);
+            self.before_update = Some(hook);
+        }
         self.sub_apps.update();
     }
 
@@ -226,6 +232,12 @@ impl App {
     /// ```
     pub fn set_runner(&mut self, f: impl FnOnce(App) -> AppExit + 'static) -> &mut Self {
         self.runner = Box::new(f);
+        self
+    }
+
+    /// Sets a hook that runs before each update.
+    pub fn set_before_update(&mut self, f: impl FnMut(&mut App) + 'static) -> &mut Self {
+        self.before_update = Some(Box::new(f));
         self
     }
 

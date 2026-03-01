@@ -49,7 +49,10 @@ impl Plugin for RenderVisibilityRangePlugin {
 
         render_app
             .init_resource::<RenderVisibilityRanges>()
-            .add_systems(ExtractSchedule, extract_visibility_ranges.run_if(on_primary_world))
+            .add_systems(
+                ExtractSchedule,
+                extract_visibility_ranges.run_if(on_primary_world),
+            )
             .add_systems(
                 Render,
                 write_render_visibility_ranges.in_set(RenderSystems::PrepareResourcesFlush),

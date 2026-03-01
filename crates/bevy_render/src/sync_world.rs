@@ -215,7 +215,10 @@ impl MainEntity {
 
 impl From<Entity> for MainEntity {
     fn from(entity: Entity) -> Self {
-        MainEntity { world_id: 0, entity }
+        MainEntity {
+            world_id: 0,
+            entity,
+        }
     }
 }
 
@@ -268,7 +271,11 @@ pub struct PendingSyncEntity {
     records: Vec<EntityRecord>,
 }
 
-pub(crate) fn entity_sync_system(world_id: usize, main_world: &mut World, render_world: &mut World) {
+pub(crate) fn entity_sync_system(
+    world_id: usize,
+    main_world: &mut World,
+    render_world: &mut World,
+) {
     main_world.resource_scope(|world, mut pending: Mut<PendingSyncEntity>| {
         // TODO : batching record
         for record in pending.drain(..) {
